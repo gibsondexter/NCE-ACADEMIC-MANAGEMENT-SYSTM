@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Student Exams</title>
+
+<style>
+body{
+    font-family: Arial;
+    margin:0;
+    background:#f4f6f9;
+}
+
+/* HEADER */
+.header{
+    background:#111827;
+    color:white;
+    padding:20px;
+    text-align:center;
+}
+
+/* CONTAINER */
+.container{
+    padding:20px;
+}
+
+/* SELECT */
+select, button{
+    padding:10px;
+    margin:10px 0;
+    width:100%;
+}
+
+/* GRID */
+.exam-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));
+    gap:10px;
+    margin-top:15px;
+}
+/* HEADER */
+.grid-header{
+    font-weight:bold;
+    background:#e5e7eb;
+    padding:10px;
+    border-radius:6px;
+}
+
+/* ITEMS */
+.grid-item{
+    background:white;
+    padding:10px;
+    border-radius:6px;
+    box-shadow:0 1px 4px rgba(0,0,0,0.08);
+}
+
+/* STATUS */
+.upcoming{ border-left:5px solid orange; }
+.inprogress{ border-left:5px solid red; }
+.completed{ border-left:5px solid gray; }
+
+/* MOBILE */
+@media(max-width:800px){
+    .exam-grid{
+        grid-template-columns:1fr;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    <h2>📄 Student Exam Portal</h2>
+</div>
+
+<div class="container">
+
+<h3>Select Year</h3>
+
+<select id="year">
+    <option value="">Select Year</option>
+    <option value="1">Year 1</option>
+    <option value="2">Year 2</option>
+    <option value="3">Year 3</option>
+    <option value="4">Year 4</option>
+</select>
+
+<button onclick="loadExams()">🔍 Load Exams</button>
+
+<div id="results"></div>
+
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
+import {
+    getFirestore,
+    collection,
+    getDocs
+} from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBK8FCjL2hrFLS2a9I0VNwMGzbWMqF2xBI",
+  authDomain: "nce-student-time-table.firebaseapp.com",
+  projectId: "nce-student-time-table"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+/* ======================
+   FIXED DAY FUNCTION
+====================== */
+function getDayName(dateString){
+    const days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+
+    // FIX: force local date
+    const date = new Date(dateString + "T00:00:00");
+
+    return days[date.getDay()];
+}
+
+/* ======================
+   LOAD EXAMS BY YEAR
+====================== */
+window.loadExams = async function(){
+
+    let year = document.getElementById("year").value;
+
+    if(!year){
+        alert("Select year first");
+        return;
+    }
+
+    let snapshot = await getDocs(collection(db,"exams"));
+
+    let html = `
+    <div class="exam-grid">
+        <div class="grid-header">Course</div>
+        <div class="grid-header">Day</div>
+        <div class="grid-header">Time</div>
+        <div class="grid-header">Place</div>
+        <div class="grid-header">Description</div>
+    `;
+
+    let found = false;
+
+    snapshot.forEach(docSnap=>{
+
+        let e = docSnap.data();
+
+        if(e.year == year){
+
+            found = true;
+
+            let dayName = getDayName(e.date);
+
+            html += `
+            <div class="grid-item ${e.status || ''}">${e.courseCode}</div>
+            <div class="grid-item ${e.status || ''}">${dayName}</div>
+            <div class="grid-item ${e.status || ''}">${e.time}</div>
+            <div class="grid-item ${e.status || ''}">${e.place}</div>
+            <div class="grid-item ${e.status || ''}">${e.examName}</div>
+            `;
+        }
+
+    });
+
+    html += `</div>`;
+
+    document.getElementById("results").innerHTML =
+        found ? html : "<p>No exams found for this year</p>";
+};
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Student Class Search</title>
+
+<style>
+body{
+    font-family: Arial;
+    margin:0;
+    background:#f4f6f9;
+}
+
+.header{
+    background:#111827;
+    color:white;
+    padding:20px;
+    text-align:center;
+}
+
+.container{
+    padding:20px;
+}
+
+.card{
+    background:white;
+    padding:15px;
+    margin:10px 0;
+    border-radius:10px;
+    box-shadow:0 2px 5px rgba(0,0,0,0.1);
+}
+
+select, button{
+    padding:10px;
+    margin:5px;
+    width:90%;
+}
+
+button{
+    background:#111827;
+    color:white;
+    border:none;
+    cursor:pointer;
+}
+
+button:hover{
+    background:#1f2937;
+}
+
+.result{
+    margin-top:20px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    <h2>🔍 Student Class Search</h2>
+    <button onclick="goBack()" class="search-btn">⬅ Back</button>
+</div>
+
+<div class="container">
+
+<!-- YEAR -->
+<select id="year">
+    <option value="">Select Year</option>
+    <option value="1">Year 1</option>
+    <option value="2">Year 2</option>
+    <option value="3">Year 3</option>
+    <option value="4">Year 4</option>
+</select>
+
+<!-- SEARCH BUTTONS -->
+<button onclick="searchNow()">⏰ Classes Happening Now</button>
+<button onclick="searchToday()">📅 Classes Today</button>
+<button onclick="searchWeek()">📚 Whole Week</button>
+
+<!-- RESULT -->
+<div id="result" class="result"></div>
+
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
+import {
+    getFirestore,
+    collection,
+    getDocs
+} from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBK8FCjL2hrFLS2a9I0VNwMGzbWMqF2xBI",
+  authDomain: "nce-student-time-table.firebaseapp.com",
+  projectId: "nce-student-time-table"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+window.goBack = function(){
+    window.location.href = "student.html"; // your dashboard file name
+};
+
+/* ================= TIME HELPER ================= */
+function getNowStatus(timeRange){
+
+    let now = new Date();
+    let [start,end] = timeRange.split("-");
+
+    let today = new Date().toISOString().split("T")[0];
+
+    let startTime = new Date(today+"T"+start+":00");
+    let endTime   = new Date(today+"T"+end+":00");
+
+    return now >= startTime && now <= endTime;
+}
+
+/* ================= DISPLAY ================= */
+function showResults(list){
+
+    let html = "";
+
+    if(list.length === 0){
+        html = "<p>No classes found</p>";
+    }else{
+        list.forEach(c=>{
+            html += `
+            <div class="card">
+                <b>${c.courseCode}</b><br>
+                📚 ${c.combination}<br>
+                📅 ${c.day}<br>
+                ⏰ ${c.time}<br>
+                🏫 ${c.place}
+            </div>
+            `;
+        });
+    }
+
+    document.getElementById("result").innerHTML = html;
+}
+
+/* ================= SEARCH NOW ================= */
+window.searchNow = async function(){
+
+    let year = document.getElementById("year").value;
+    if(!year) return alert("Select year");
+
+    let today = new Date();
+    let days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+    let todayName = days[today.getDay()];
+
+    let snap = await getDocs(collection(db,"classes"));
+
+    let results = [];
+
+    snap.forEach(doc=>{
+        let d = doc.data();
+
+        if(d.year == year && d.day == todayName && getNowStatus(d.time)){
+            results.push(d);
+        }
+    });
+
+    showResults(results);
+};
+
+/* ================= TODAY ================= */
+window.searchToday = async function(){
+
+    let year = document.getElementById("year").value;
+    if(!year) return alert("Select year");
+
+    let today = new Date();
+    let days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+    let todayName = days[today.getDay()];
+
+    let snap = await getDocs(collection(db,"classes"));
+
+    let results = [];
+
+    snap.forEach(doc=>{
+        let d = doc.data();
+
+        if(d.year == year && d.day == todayName){
+            results.push(d);
+        }
+    });
+
+    showResults(results);
+};
+
+/* ================= WEEK ================= */
+window.searchWeek = async function(){
+
+    let year = document.getElementById("year").value;
+    if(!year) return alert("Select year");
+
+    let snap = await getDocs(collection(db,"classes"));
+
+    let results = [];
+
+    snap.forEach(doc=>{
+        let d = doc.data();
+
+        if(d.year == year){
+            results.push(d);
+        }
+    });
+
+    showResults(results);
+};
+
+</script>
+
+</body>
+</html>

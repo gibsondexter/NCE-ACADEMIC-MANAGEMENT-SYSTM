@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Class Rep Dashboard</title>
+
+<style>
+body{
+    font-family: Arial;
+    margin:0;
+    background:#f4f6f9;
+}
+
+.header{
+    background:#111827;
+    color:white;
+    padding:20px;
+    text-align:center;
+}
+
+.container{ padding:20px; }
+
+.card{
+    background:white;
+    padding:20px;
+    margin:15px 0;
+    border-radius:10px;
+    box-shadow:0 2px 5px rgba(0,0,0,0.1);
+}
+
+input, button, select{
+    padding:10px;
+    margin:5px;
+    width:90%;
+}
+
+button{
+    background:#111827;
+    color:white;
+    border:none;
+    cursor:pointer;
+}
+
+button:hover{ background:#1f2937; }
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    <h2 id="welcome">Class Rep Dashboard</h2>
+</div>
+
+<div class="container">
+    <!-- NAVIGATION -->
+<div class="card">
+    <h3>📘 Exams Management</h3>
+
+    <button onclick="goToExams()">📝 Assign Exams</button>
+</div>
+
+<!-- ADD CLASS -->
+<div class="card">
+    <h3>➕ Add Class Schedule</h3>
+
+    <input id="combination" placeholder="Combination (MAT/PHY)">
+    <input id="courseCode" placeholder="Course Code (EDF321)">
+
+    <select id="day">
+        <option value="">Select Day</option>
+        <option>Monday</option>
+        <option>Tuesday</option>
+        <option>Wednesday</option>
+        <option>Thursday</option>
+        <option>Friday</option>
+        <option>Saturday</option>
+        <option>Sunday</option>
+    </select>
+
+    <input id="time" placeholder="Time (10:00-12:00)">
+    <input id="place" placeholder="Place (LT1)">
+
+    <button onclick="addClass()">Add Class</button>
+</div>
+
+<!-- UPDATE -->
+<div class="card">
+    <h3>✏️ Update Class</h3>
+
+    <input id="classId" placeholder="Class ID">
+    <input id="newCourseCode" placeholder="New Course Code">
+    <input id="newDay" placeholder="New Day">
+    <input id="newTime" placeholder="New Time">
+    <input id="newPlace" placeholder="New Place">
+
+    <button onclick="updateClass()">Update Class</button>
+</div>
+
+<!-- EMERGENCY -->
+<div class="card">
+    <h3>🚨 Emergency Class</h3>
+
+    <input id="emCombination" placeholder="Combination">
+    <input id="emCourseCode" placeholder="Course Code">
+
+    <select id="emDay">
+        <option value="">Select Day</option>
+        <option>Monday</option>
+        <option>Tuesday</option>
+        <option>Wednesday</option>
+        <option>Thursday</option>
+        <option>Friday</option>
+        <option>Saturday</option>
+        <option>Sunday</option>
+    </select>
+
+    <input id="emTime" placeholder="Time">
+    <input id="emPlace" placeholder="Place">
+
+    <button onclick="addEmergencyClass()">Add Emergency Class</button>
+</div>
+
+<!-- STATUS -->
+<div class="card">
+    <h3>📌 Mark Status</h3>
+
+    <input id="statusId" placeholder="Class ID">
+
+    <select id="status">
+        <option value="normal">Normal</option>
+        <option value="emergency">Emergency</option>
+        <option value="cancelled">Cancelled</option>
+    </select>
+
+    <button onclick="markStatus()">Update Status</button>
+</div>
+
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
+import {
+    getFirestore,
+    collection,
+    addDoc,
+    updateDoc,
+    doc,
+    query,
+    where,
+    getDocs
+} from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBK8FCjL2hrFLS2a9I0VNwMGzbWMqF2xBI",
+  authDomain: "nce-student-time-table.firebaseapp.com",
+  projectId: "nce-student-time-table"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+
+let repName = "";
+let repYear = "";   // 🔥 IMPORTANT FIX
+
+/* =========================
+   NAVIGATION TO EXAM PAGE
+========================= */
+window.goToExams = function(){
+    window.location.href = "exam_assign.html";
+};
+
+/* ================= LOGIN ================= */
+onAuthStateChanged(auth, async (user)=>{
+
+    if(user){
+
+        let username = user.email.split("@")[0];
+
+        let q = query(collection(db,"users"), where("username","==", username));
+        let snap = await getDocs(q);
+
+        snap.forEach(d=>{
+            let data = d.data();
+
+            repName = data.name;
+            repYear = data.year;   // 🔥 FIXED YEAR DETECTION
+
+            document.getElementById("welcome").innerText =
+            "Welcome " + repName + " (Year " + repYear + ")";
+        });
+    }
+});
+
+/* ================= ADD CLASS ================= */
+window.addClass = async function(){
+
+    if(!repYear){
+        alert("Year not found for this class rep");
+        return;
+    }
+
+    await addDoc(collection(db,"classes"),{
+        repName,
+        year: repYear,   // 🔥 FIXED
+        combination: document.getElementById("combination").value,
+        courseCode: document.getElementById("courseCode").value,
+        day: document.getElementById("day").value,
+        time: document.getElementById("time").value,
+        place: document.getElementById("place").value,
+        status: "normal",
+        timestamp: Date.now()
+    });
+
+    alert("Class added");
+};
+
+/* ================= UPDATE ================= */
+window.updateClass = async function(){
+
+    let id = document.getElementById("classId").value;
+
+    await updateDoc(doc(db,"classes",id),{
+        courseCode: document.getElementById("newCourseCode").value,
+        day: document.getElementById("newDay").value,
+        time: document.getElementById("newTime").value,
+        place: document.getElementById("newPlace").value
+    });
+
+    alert("Updated");
+};
+
+/* ================= EMERGENCY ================= */
+window.addEmergencyClass = async function(){
+
+    if(!repYear){
+        alert("Year not found");
+        return;
+    }
+
+    await addDoc(collection(db,"classes"),{
+        repName,
+        year: repYear,   // 🔥 FIXED
+        combination: document.getElementById("emCombination").value,
+        courseCode: document.getElementById("emCourseCode").value,
+        day: document.getElementById("emDay").value,
+        time: document.getElementById("emTime").value,
+        place: document.getElementById("emPlace").value,
+        status: "emergency",
+        timestamp: Date.now()
+    });
+
+    alert("Emergency class added");
+};
+
+/* ================= STATUS ================= */
+window.markStatus = async function(){
+
+    let id = document.getElementById("statusId").value;
+    let status = document.getElementById("status").value;
+
+    await updateDoc(doc(db,"classes",id),{
+        status
+    });
+
+    alert("Updated");
+};
+
+</script>
+
+</body>
+</html>

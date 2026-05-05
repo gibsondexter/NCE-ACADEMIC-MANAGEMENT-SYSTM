@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Academic Director Dashboard</title>
+
+<style>
+body{
+    font-family: Arial;
+    margin:0;
+    background:#f4f6f9;
+}
+
+.header{
+    background:#1f2937;
+    color:white;
+    padding:20px;
+    text-align:center;
+}
+
+.container{
+    padding:20px;
+}
+
+.card{
+    background:white;
+    padding:20px;
+    margin:15px 0;
+    border-radius:10px;
+    box-shadow:0 2px 5px rgba(0,0,0,0.1);
+}
+
+input, button, select{
+    padding:10px;
+    margin:5px;
+    width:90%;
+}
+
+button{
+    background:#1f2937;
+    color:white;
+    border:none;
+    cursor:pointer;
+}
+
+button:hover{
+    background:#111827;
+}
+
+small{
+    color:gray;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    <h2 id="welcome">Academic Director Dashboard</h2>
+    <small id="directorName"></small>
+</div>
+
+<div class="container">
+
+<!-- ANNOUNCEMENT -->
+<div class="card">
+    <h3>📢 Student Announcement</h3>
+    <input id="announcementText" placeholder="Write announcement...">
+    <button onclick="postAnnouncement()">Post Announcement</button>
+</div>
+
+<!-- ADD CLASS REP -->
+<div class="card">
+    <h3>👨‍🏫 Add Class Rep</h3>
+
+    <input id="repName" placeholder="Full Name">
+    <input id="repUsername" placeholder="Username">
+    <input id="repPassword" type="password" placeholder="Password">
+
+    <select id="repYear">
+        <option value="">Select Year</option>
+        <option value="1">Year 1</option>
+        <option value="2">Year 2</option>
+        <option value="3">Year 3</option>
+        <option value="4">Year 4</option>
+    </select>
+
+    <button onclick="createRep()">Create Class Rep</button>
+</div>
+
+<!-- MANAGE REPS -->
+<div class="card">
+    <h3>🗑️ Manage Class Reps</h3>
+
+    <select id="repList"></select>
+
+    <button onclick="deleteRep()">Delete Selected Rep</button>
+    <button onclick="loadReps()">Refresh List</button>
+</div>
+
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } 
+from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
+
+import {
+    getFirestore,
+    collection,
+    setDoc,
+    doc,
+    getDocs,
+    deleteDoc,
+    query,
+    where
+} from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+
+/* ================= FIREBASE ================= */
+const firebaseConfig = {
+  apiKey: "AIzaSyBK8FCjL2hrFLS2a9I0VNwMGzbWMqF2xBI",
+  authDomain: "nce-student-time-table.firebaseapp.com",
+  projectId: "nce-student-time-table"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let directorName = "";
+
+/* ================= GET LOGGED DIRECTOR ================= */
+onAuthStateChanged(auth, async (user)=>{
+
+    if(user){
+
+        let username = user.email.split("@")[0];
+
+        let q = query(
+            collection(db,"users"),
+            where("username","==", username)
+        );
+
+        let snap = await getDocs(q);
+
+        if(!snap.empty){
+
+            let data = snap.docs[0].data();
+
+            directorName = data.name;
+
+            document.getElementById("welcome").innerText =
+            `WELCOME MR/MRS ${directorName.toUpperCase()} TO THE ACADEMIC DIRECTOR DASHBOARD`;
+
+            document.getElementById("directorName").innerText =
+            "Logged in as: " + directorName;
+        }
+    }
+});
+
+/* ================= ANNOUNCEMENT ================= */
+window.postAnnouncement = async function(){
+
+    let text = document.getElementById("announcementText").value;
+
+    if(!text) return alert("Write announcement first");
+
+    await setDoc(doc(db,"system","announcement"),{
+        text,
+        by: directorName,
+        time: Date.now()
+    });
+
+    alert("Announcement posted");
+};
+
+/* ================= CREATE CLASS REP ================= */
+window.createRep = async function(){
+
+    let name = document.getElementById("repName").value;
+    let username = document.getElementById("repUsername").value;
+    let password = document.getElementById("repPassword").value;
+    let year = document.getElementById("repYear").value;
+
+    if(!name || !username || !password || !year){
+        return alert("Fill all fields");
+    }
+
+    let email = username + "@nce.com";
+
+    try{
+        let userCred = await createUserWithEmailAndPassword(auth,email,password);
+
+        await setDoc(doc(db,"users",userCred.user.uid),{
+            name,
+            username,
+            role:"rep",
+            year:Number(year)
+        });
+
+        alert("Class Rep Created");
+        loadReps();
+
+    }catch(err){
+        alert(err.message);
+    }
+};
+
+/* ================= LOAD REPS ================= */
+window.loadReps = async function(){
+
+    let q = query(collection(db,"users"), where("role","==","rep"));
+    let snap = await getDocs(q);
+
+    let select = document.getElementById("repList");
+    select.innerHTML = "";
+
+    snap.forEach(d=>{
+        let data = d.data();
+
+        let opt = document.createElement("option");
+        opt.value = d.id;
+        opt.text =
+        `${data.name} | Year ${data.year} (${data.username})`;
+
+        select.appendChild(opt);
+    });
+};
+
+/* ================= DELETE REP ================= */
+window.deleteRep = async function(){
+
+    let id = document.getElementById("repList").value;
+
+    if(!id) return alert("Select class rep");
+
+    await deleteDoc(doc(db,"users",id));
+
+    alert("Class Rep deleted");
+
+    loadReps();
+};
+
+loadReps();
+
+</script>
+
+</body>
+</html>

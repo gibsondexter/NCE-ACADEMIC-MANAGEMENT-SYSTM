@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Student Live Dashboard</title>
+
+<style>
+body{
+    font-family: Arial;
+    margin:0;
+    background:#f4f6f9;
+}
+
+/* HEADER */
+.header{
+    background: linear-gradient(90deg,#111827,#1f2937);
+    color:white;
+    padding:20px;
+    text-align:center;
+}
+.search-btn{
+    margin-top:10px;
+    padding:10px 15px;
+    border:none;
+    border-radius:8px;
+    background:#22c55e;
+    color:white;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.search-btn:hover{
+    background:#16a34a;
+}
+
+.header h2{
+    margin:0;
+    font-size:22px;
+}
+
+.sub{
+    font-size:13px;
+    opacity:0.8;
+}
+
+/* LIVE BAR */
+.live-bar{
+    display:flex;
+    justify-content:space-between;
+    padding:10px 15px;
+    background:#fff;
+    font-weight:bold;
+}
+
+/* ANNOUNCEMENT */
+.announcement{
+    background:#fff3cd;
+    color:#856404;
+    padding:12px;
+    margin:10px;
+    border-radius:10px;
+    font-weight:bold;
+    text-align:center;
+}
+
+/* MAIN */
+.container{
+    padding:15px;
+}
+
+/* YEAR TITLE */
+.year-title{
+    text-align:center;
+    font-size:20px;
+    font-weight:bold;
+    margin-top:25px;
+    color:#111827;
+    padding:10px;
+    background:#e5e7eb;
+    border-radius:10px;
+}
+
+/* GRID FOR 3 COLUMNS */
+.grid{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:10px;
+    margin-top:10px;
+}
+
+/* CARD */
+.card{
+    background:white;
+    padding:12px;
+    border-radius:12px;
+    box-shadow:0 2px 6px rgba(0,0,0,0.08);
+    border-left:6px solid #111827;
+}
+
+/* STATUS */
+.card.normal{ border-left-color:green; }
+.card.emergency{ border-left-color:orange; }
+.card.cancelled{ border-left-color:red; opacity:0.6; }
+
+.small{
+    font-size:12px;
+    color:gray;
+}
+
+.badge{
+    display:inline-block;
+    padding:4px 8px;
+    border-radius:6px;
+    font-size:11px;
+    color:white;
+    margin-top:5px;
+}
+
+.b-normal{background:green;}
+.b-emergency{background:orange;}
+.b-cancelled{background:red;}
+
+/* RESPONSIVE */
+@media(max-width:900px){
+    .grid{grid-template-columns:repeat(2,1fr);}
+}
+
+@media(max-width:600px){
+    .grid{grid-template-columns:1fr;}
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    <h2>NALIKULE COLLEGE OF EDUCATION</h2>
+    <div class="sub">Live Timetable System</div>
+
+    <!-- 🔍 SEARCH BUTTON -->
+    <button onclick="goToSearch()" class="search-btn">
+        🔍 Search Classes
+    </button>
+
+    <div style="text-align:center; margin-top:10px;">
+    <button onclick="openExams()"
+        style="
+            padding:10px 15px;
+            background:#111827;
+            color:white;
+            border:none;
+            border-radius:6px;
+            cursor:pointer;
+        ">
+        📄 Check Exams
+    </button>
+</div>
+</div>
+
+<div class="live-bar">
+    <div id="day"></div>
+    <div id="clock"></div>
+</div>
+
+<div id="announcement" class="announcement">Loading announcement...</div>
+
+<div class="container" id="content">Loading...</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
+import {
+    getFirestore,
+    collection,
+    onSnapshot,
+    doc
+} from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBK8FCjL2hrFLS2a9I0VNwMGzbWMqF2xBI",
+  authDomain: "nce-student-time-table.firebaseapp.com",
+  projectId: "nce-student-time-table"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+window.openExams = function(){
+    window.location.href = "show_exams.html";
+};
+
+/* ================= CLOCK ================= */
+function updateTime(){
+    let now = new Date();
+    let days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+
+    document.getElementById("day").innerText =
+    "📅 " + days[now.getDay()];
+
+    document.getElementById("clock").innerText =
+    "⏰ " + now.toLocaleTimeString();
+}
+
+setInterval(updateTime,1000);
+updateTime();
+
+/* ================= ANNOUNCEMENT ================= */
+onSnapshot(doc(db,"system","announcement"), (snap)=>{
+    if(snap.exists()){
+        document.getElementById("announcement").innerText =
+        "📢 " + snap.data().text;
+    }
+});
+window.goToSearch = function(){
+    window.location.href = "student2.html";
+};
+
+/* ================= TIME STATUS LOGIC ================= */
+function getClassStatus(timeRange){
+
+    let now = new Date();
+
+    let [start, end] = timeRange.split("-");
+
+    let today = new Date().toISOString().split("T")[0];
+
+    let startTime = new Date(today + "T" + start + ":00");
+    let endTime   = new Date(today + "T" + end + ":00");
+
+    if(now >= startTime && now <= endTime){
+        return "inprogress"; // 🔴
+    }
+
+    if(now > endTime){
+        return "done"; // 🟡
+    }
+
+    let diff = (startTime - now) / (1000 * 60); // minutes
+
+    if(diff <= 30){
+        return "upcoming"; // 🟢 soon
+    }
+
+    return "normal";
+}
+
+
+/* ================= TIMETABLE ================= */
+onSnapshot(collection(db,"classes"), (snapshot)=>{
+
+    let today = new Date();
+    let days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+    let todayName = days[today.getDay()];
+
+    let years = {
+        "Year 1": [],
+        "Year 2": [],
+        "Year 3": [],
+        "Year 4": []
+    };
+
+    snapshot.forEach(docSnap=>{
+        let d = docSnap.data();
+
+        if(d.day !== todayName) return;
+
+        let yearKey = "Year " + d.year;
+
+        if(years[yearKey]){
+            years[yearKey].push(d);
+        }
+    });
+
+    let html = "";
+
+    Object.keys(years).forEach(year=>{
+
+        html += `<div class="year-title">${year}</div>`;
+
+        let list = years[year];
+
+        if(list.length === 0){
+            html += `<p style="text-align:center;color:gray;">No classes</p>`;
+            return;
+        }
+
+        html += `<div class="grid">`;
+
+        list.forEach(c=>{
+
+            let dynamicStatus = getClassStatus(c.time);
+
+            let label = "";
+            let color = "";
+
+            if(dynamicStatus === "inprogress"){
+                label = "🔴 IN PROGRESS";
+                color = "red";
+            }
+            else if(dynamicStatus === "done"){
+                label = "🟡 COMPLETED";
+                color = "orange";
+            }
+            else if(dynamicStatus === "upcoming"){
+                label = "🟢 STARTING SOON";
+                color = "green";
+            }
+            else{
+                label = c.status?.toUpperCase() || "NORMAL";
+                color = "gray";
+            }
+
+            html += `
+            <div class="card">
+
+                <b>📘 ${c.courseCode}</b><br>
+
+                <div class="small">📚 ${c.combination}</div>
+                <div class="small">⏰ ${c.time}</div>
+                <div class="small">🏫 ${c.place}</div>
+
+                <span class="badge" style="background:${color}">
+                    ${label}
+                </span>
+
+            </div>
+            `;
+        });
+
+        html += `</div>`;
+    });
+
+    document.getElementById("content").innerHTML = html;
+
+});
+
+</script>
+</body>
+</html>

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Admin Dashboard</title>
+
+<style>
+body{
+    font-family: Arial;
+    margin:0;
+    background:#f4f6f9;
+}
+
+.header{
+    background:#2563eb;
+    color:white;
+    padding:20px;
+    text-align:center;
+}
+
+.container{
+    padding:20px;
+}
+
+.card{
+    background:white;
+    padding:20px;
+    margin:15px 0;
+    border-radius:10px;
+    box-shadow:0 2px 5px rgba(0,0,0,0.1);
+}
+
+input, button, select{
+    padding:10px;
+    margin:5px;
+    width:90%;
+}
+
+button{
+    background:#2563eb;
+    color:white;
+    border:none;
+    cursor:pointer;
+}
+
+button:hover{
+    background:#1d4ed8;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    <h2>Admin Dashboard</h2>
+    <p>System Control Panel</p>
+</div>
+
+<div class="container">
+
+    <!-- ACADEMIC SETTINGS -->
+    <div class="card">
+        <h3>📅 Academic Year & Semester</h3>
+
+        <input id="year" placeholder="Academic Year (e.g 2026)">
+        <input id="semester" placeholder="Semester (e.g Semester 1)">
+
+        <button onclick="setAcademic()">Save Settings</button>
+    </div>
+
+    <!-- ADD ADMIN -->
+    <div class="card">
+        <h3>👑 Add New Admin</h3>
+
+        <input id="adminName" placeholder="Full Name">
+        <input id="adminUsername" placeholder="Username">
+        <input id="adminPassword" type="password" placeholder="Password">
+
+        <button onclick="createAdmin()">Create Admin</button>
+    </div>
+
+    <!-- DELETE ADMIN -->
+    <div class="card">
+        <h3>🗑️ Manage Admins</h3>
+
+        <select id="adminList"></select>
+        <button onclick="deleteAdmin()">Delete Selected Admin</button>
+        <button onclick="loadAdmins()">Refresh List</button>
+    </div>
+
+    <!-- CREATE DIRECTOR -->
+    <div class="card">
+        <h3>👨‍💼 Add Academic Director</h3>
+
+        <input id="name" placeholder="Full Name">
+        <input id="username" placeholder="Username">
+        <input id="password" type="password" placeholder="Password">
+
+        <button onclick="createDirector()">Create Director</button>
+    </div>
+
+    <!-- DELETE DIRECTOR -->
+    <div class="card">
+        <h3>🗑️ Manage Directors</h3>
+
+        <select id="directorList"></select>
+        <button onclick="deleteDirector()">Delete Selected Director</button>
+        <button onclick="loadDirectors()">Refresh List</button>
+    </div>
+
+    <!-- RESET SYSTEM -->
+    <div class="card">
+        <h3>⚠️ System Control</h3>
+
+        <button onclick="resetClasses()">Delete All Classes (New Semester)</button>
+    </div>
+
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
+
+import {
+    getFirestore,
+    doc,
+    setDoc,
+    collection,
+    getDocs,
+    deleteDoc,
+    query,
+    where
+} from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+
+import {
+    getAuth,
+    createUserWithEmailAndPassword
+} from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBK8FCjL2hrFLS2a9I0VNwMGzbWMqF2xBI",
+  authDomain: "nce-student-time-table.firebaseapp.com",
+  projectId: "nce-student-time-table"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+
+
+
+// 📅 ACADEMIC SETTINGS
+window.setAcademic = async function(){
+
+    await setDoc(doc(db,"system","current"),{
+        year: document.getElementById("year").value,
+        semester: document.getElementById("semester").value
+    });
+
+    alert("Academic settings saved");
+};
+
+
+
+// 👑 CREATE ADMIN
+window.createAdmin = async function(){
+
+    let name = document.getElementById("adminName").value;
+    let username = document.getElementById("adminUsername").value;
+    let password = document.getElementById("adminPassword").value;
+
+    let email = username + "@nce.com";
+
+    try{
+        let userCred = await createUserWithEmailAndPassword(auth,email,password);
+
+        await setDoc(doc(db,"users",userCred.user.uid),{
+            name,
+            username,
+            role:"admin"
+        });
+
+        alert("Admin created");
+        loadAdmins();
+
+    }catch(err){
+        alert(err.message);
+    }
+};
+
+
+
+// 🎓 CREATE DIRECTOR
+window.createDirector = async function(){
+
+    let name = document.getElementById("name").value;
+    let username = document.getElementById("username").value;
+    let password = document.getElementById("password").value;
+
+    let email = username + "@nce.com";
+
+    try{
+        let userCred = await createUserWithEmailAndPassword(auth,email,password);
+
+        await setDoc(doc(db,"users",userCred.user.uid),{
+            name,
+            username,
+            role:"director"
+        });
+
+        alert("Director created");
+        loadDirectors();
+
+    }catch(err){
+        alert(err.message);
+    }
+};
+
+
+
+// 📥 LOAD ADMINS
+window.loadAdmins = async function(){
+
+    let q = query(collection(db,"users"), where("role","==","admin"));
+    let snap = await getDocs(q);
+
+    let select = document.getElementById("adminList");
+    select.innerHTML = "";
+
+    snap.forEach(d=>{
+        let data = d.data();
+        let opt = document.createElement("option");
+        opt.value = d.id;
+        opt.text = data.name + " (" + data.username + ")";
+        select.appendChild(opt);
+    });
+};
+
+
+
+// 📥 LOAD DIRECTORS
+window.loadDirectors = async function(){
+
+    let q = query(collection(db,"users"), where("role","==","director"));
+    let snap = await getDocs(q);
+
+    let select = document.getElementById("directorList");
+    select.innerHTML = "";
+
+    snap.forEach(d=>{
+        let data = d.data();
+        let opt = document.createElement("option");
+        opt.value = d.id;
+        opt.text = data.name + " (" + data.username + ")";
+        select.appendChild(opt);
+    });
+};
+
+
+
+// 🗑️ DELETE ADMIN
+window.deleteAdmin = async function(){
+
+    let id = document.getElementById("adminList").value;
+
+    if(!id) return alert("No admin selected");
+
+    await deleteDoc(doc(db,"users",id));
+
+    alert("Admin deleted");
+    loadAdmins();
+};
+
+
+
+// 🗑️ DELETE DIRECTOR
+window.deleteDirector = async function(){
+
+    let id = document.getElementById("directorList").value;
+
+    if(!id) return alert("No director selected");
+
+    await deleteDoc(doc(db,"users",id));
+
+    alert("Director deleted");
+    loadDirectors();
+};
+
+
+
+// 💣 RESET CLASSES
+window.resetClasses = async function(){
+
+    let confirmReset = confirm("Delete ALL class data?");
+
+    if(!confirmReset) return;
+
+    let snap = await getDocs(collection(db,"classes"));
+
+    snap.forEach(async (d)=>{
+        await deleteDoc(doc(db,"classes",d.id));
+    });
+
+    alert("System reset complete");
+};
+
+
+
+// AUTO LOAD
+loadAdmins();
+loadDirectors();
+
+</script>
+
+</body>
+</html>

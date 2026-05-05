@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Exam Management - Class Rep</title>
+
+<style>
+body{
+    font-family: Arial;
+    margin:0;
+    background:#f4f6f9;
+}
+
+.header{
+    background:#111827;
+    color:white;
+    padding:20px;
+    text-align:center;
+}
+
+.container{
+    padding:20px;
+}
+
+.card{
+    background:white;
+    padding:20px;
+    margin:15px 0;
+    border-radius:10px;
+    box-shadow:0 2px 5px rgba(0,0,0,0.1);
+}
+
+input, select, button{
+    padding:10px;
+    margin:5px;
+    width:90%;
+}
+
+button{
+    background:#111827;
+    color:white;
+    border:none;
+    cursor:pointer;
+}
+
+button:hover{
+    background:#1f2937;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    <h2 id="welcome">Exam Dashboard</h2>
+</div>
+
+<div class="container">
+
+<!-- ADD EXAM -->
+<div class="card">
+    <h3>📝 Add Exam</h3>
+
+    <select id="year">
+        <option value="">Select Year</option>
+        <option value="1">Year 1</option>
+        <option value="2">Year 2</option>
+        <option value="3">Year 3</option>
+        <option value="4">Year 4</option>
+    </select>
+
+    <input id="courseCode" placeholder="Course Code (COM 322)">
+    <input id="examName" placeholder="Exam Type (Mid Sem / Test / End Sem)">
+    <input id="date" type="date">
+    <input id="time" type="time">
+    <input id="place" placeholder="Place (LT1)">
+
+    <button onclick="addExam()">Add Exam</button>
+</div>
+
+<!-- UPDATE EXAM -->
+<div class="card">
+    <h3>✏️ Update Exam</h3>
+
+    <input id="examId" placeholder="Exam ID">
+    <input id="newTime" type="time">
+    <input id="newPlace" placeholder="New Place">
+
+    <button onclick="updateExam()">Update Exam</button>
+</div>
+
+<!-- STATUS -->
+<div class="card">
+    <h3>📊 Update Status</h3>
+
+    <input id="statusId" placeholder="Exam ID">
+
+    <select id="status">
+        <option value="upcoming">Upcoming</option>
+        <option value="inprogress">In Progress</option>
+        <option value="completed">Completed</option>
+    </select>
+
+    <button onclick="updateStatus()">Update Status</button>
+</div>
+
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
+
+import {
+    getFirestore,
+    collection,
+    addDoc,
+    updateDoc,
+    doc
+} from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+
+import {
+    getAuth,
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
+
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBK8FCjL2hrFLS2a9I0VNwMGzbWMqF2xBI",
+  authDomain: "nce-student-time-table.firebaseapp.com",
+  projectId: "nce-student-time-table"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+
+let repName = "";
+
+/* ======================
+   GET LOGGED USER
+====================== */
+onAuthStateChanged(auth, (user)=>{
+
+    if(user){
+        repName = user.email.split("@")[0];
+
+        document.getElementById("welcome").innerText =
+        "Welcome " + repName + " - Exam Dashboard";
+    }
+});
+
+
+/* ======================
+   ADD EXAM
+====================== */
+window.addExam = async function(){
+
+    let year = document.getElementById("year").value;
+    let courseCode = document.getElementById("courseCode").value;
+    let examName = document.getElementById("examName").value;
+    let date = document.getElementById("date").value;
+    let time = document.getElementById("time").value;
+    let place = document.getElementById("place").value;
+
+    if(!year || !courseCode || !examName || !date || !time || !place){
+        alert("Fill all fields");
+        return;
+    }
+
+    await addDoc(collection(db,"exams"),{
+        year,
+        courseCode,
+        examName,
+        date,
+        time,
+        place,
+        status:"upcoming",
+        repName,
+        timestamp: Date.now()
+    });
+
+    alert("Exam added successfully");
+};
+
+
+/* ======================
+   UPDATE EXAM
+====================== */
+window.updateExam = async function(){
+
+    let id = document.getElementById("examId").value;
+
+    await updateDoc(doc(db,"exams",id),{
+        time: document.getElementById("newTime").value,
+        place: document.getElementById("newPlace").value
+    });
+
+    alert("Exam updated");
+};
+
+
+/* ======================
+   UPDATE STATUS
+====================== */
+window.updateStatus = async function(){
+
+    let id = document.getElementById("statusId").value;
+    let status = document.getElementById("status").value;
+
+    await updateDoc(doc(db,"exams",id),{
+        status
+    });
+
+    alert("Status updated");
+};
+
+</script>
+
+</body>
+</html>
